@@ -1,0 +1,32 @@
+# --- CreateField
+mutation CreateField($definition: MetafieldDefinitionInput!) {
+  metafieldDefinitionCreate(definition: $definition) {
+    createdDefinition { id }
+    userErrors { field message code }
+  }
+}
+# --- Setup
+query Setup {
+  locations(first: 1) { nodes { id } }
+  publications(first: 20) { nodes { id name } }
+}
+# --- SetProduct
+mutation SetProduct($identifier: ProductSetIdentifiers, $input: ProductSetInput!) {
+  productSet(identifier: $identifier, input: $input, synchronous: true) {
+    product { id }
+    userErrors { field message code }
+  }
+}
+# --- Publish
+mutation Publish($id: ID!, $input: [PublicationInput!]!) {
+  publishablePublish(id: $id, input: $input) {
+    userErrors { field message }
+  }
+}
+# --- CreatePage
+mutation CreatePage($page: PageCreateInput!) {
+  pageCreate(page: $page) {
+    page { id }
+    userErrors { field message code }
+  }
+}

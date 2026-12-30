@@ -1,0 +1,96 @@
+{% liquid
+  assign about_url = pages.about.url | default: '/pages/about'
+  assign shop_url = routes.all_products_collection_url
+%}
+
+<header class="header full-width">
+  <nav aria-label="{{ 'header.navigation' | t }}">
+    <a href="{{ routes.root_url }}" {% if request.page_type == 'index' %}aria-current="page"{% endif %}>
+      {{- 'header.works' | t -}}
+    </a>
+    <a href="{{ shop_url }}" {% if request.page_type == 'collection' %}aria-current="page"{% endif %}>
+      {{- 'header.shop' | t -}}
+    </a>
+    <a href="{{ about_url }}" {% if request.path == about_url %}aria-current="page"{% endif %}>
+      {{- 'header.about' | t -}}
+    </a>
+  </nav>
+
+  <a class="header__logo" href="{{ routes.root_url }}">
+    {% if settings.logo != blank %}
+      {{ settings.logo | image_url: width: 600 | image_tag: alt: shop.name, loading: 'eager', sizes: '150px', widths: '150, 300, 450' }}
+    {% else %}
+      <img src="{{ 'logo.png' | asset_url }}" alt="{{ shop.name | escape }}" width="600" height="263">
+    {% endif %}
+  </a>
+
+  <div class="header__end">
+    {% if settings.instagram_url != blank %}
+      <a class="header__icon" href="{{ settings.instagram_url }}" aria-label="{{ 'header.instagram' | t }}">
+        {{ 'icon-instagram.svg' | inline_asset_content }}
+      </a>
+    {% endif %}
+    <a href="{{ routes.cart_url }}" {% if request.page_type == 'cart' %}aria-current="page"{% endif %}>
+      {{- 'header.basket' | t }} <span data-basket-count>{% if cart.item_count > 0 %}({{ cart.item_count }}){% endif %}</span>
+    </a>
+  </div>
+</header>
+
+{% stylesheet %}
+  .shopify-section.shopify-section-group-header-group {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-background);
+  }
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem var(--page-margin);
+  }
+  .header nav,
+  .header__end {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.75rem, 3vw, 1.75rem);
+  }
+  .header__logo img {
+    width: auto;
+    height: 3.5rem;
+  }
+  .header__end {
+    justify-self: end;
+  }
+  .header a {
+    padding-block: 0.25rem;
+    border-bottom: 1px solid transparent;
+    color: inherit;
+    text-decoration: none;
+  }
+  .header a[aria-current] {
+    border-color: currentcolor;
+  }
+  @media (max-width: 600px) {
+    .header {
+      grid-template-columns: 1fr auto;
+    }
+    .header__logo {
+      grid-row: 1;
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+  }
+  .header__icon svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.header",
+  "settings": []
+}
+{% endschema %}

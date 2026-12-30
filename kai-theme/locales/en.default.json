@@ -1,0 +1,80 @@
+{
+  "404": {
+    "title": "404",
+    "not_found": "Page not found.",
+    "back_to_shopping": "Back to shopping"
+  },
+  "blog": {
+    "article_comments": "Comments",
+    "article_metadata_html": "{{ date }} by {{ author }}",
+    "comment_form_body": "Comment",
+    "comment_form_email": "Email",
+    "comment_form_name": "Name",
+    "comment_form_submit": "Post",
+    "comment_form_title": "Add a comment"
+  },
+  "cart": {
+    "checkout": "Checkout",
+    "title": "Basket",
+    "remove": "Remove",
+    "empty": "Your basket is empty.",
+    "total": "Total",
+    "removed": "Removed",
+    "undo": "Undo"
+  },
+  "customers": {
+    "login": {
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "title": "Login"
+    }
+  },
+  "collections": {
+    "title": "Collections"
+  },
+  "gift_card": {
+    "add_to_apple_wallet": "Add to Apple Wallet",
+    "card": "Gift card",
+    "expired": "This gift card has expired",
+    "expires_on": "Expires on {{ expires_on }}",
+    "use_at_checkout": "Use this gift card at checkout"
+  },
+  "password": {
+    "title": "This shop is private",
+    "password": "Password",
+    "enter": "Enter"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search articles, pages, or products",
+    "submit": "Search",
+    "no_results_html": "No results found for {{ terms }}",
+    "results_for_html": "{{ count }} results found for {{ terms }}"
+  },
+  "header": {
+    "navigation": "Main",
+    "works": "Works",
+    "shop": "Shop",
+    "about": "About",
+    "instagram": "Instagram",
+    "basket": "Basket"
+  },
+  "works": {
+    "empty": "Nothing here yet."
+  },
+  "product": {
+    "add": "Add to basket",
+    "remove": "Remove from basket",
+    "enquire": "Enquire",
+    "enquiry_subject": "Enquiry: {{ title }}",
+    "sold": "Sold",
+    "show_image": "Show image {{ number }}",
+    "enlarge": "Enlarge image",
+    "close": "Close",
+    "in_basket": "{{ number }} in basket",
+    "one_more": "Add one more",
+    "one_fewer": "Remove one",
+    "error": "Something went wrong. Please try again."
+  }
+}

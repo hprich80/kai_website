@@ -1,0 +1,270 @@
+{% liquid
+  assign availability = product.metafields.custom.availability.value | default: 'For sale'
+  assign widest = 0
+  for image in product.images
+    assign widest = widest | at_least: image.aspect_ratio
+  endfor
+%}
+
+<article class="product">
+  <product-gallery class="product__gallery">
+    <button
+      type="button"
+      class="product__stage"
+      style="--widest: {{ widest }};"
+      data-open
+      aria-label="{{ 'product.enlarge' | t }}"
+    >
+      {% for image in product.images %}
+        {% liquid
+          assign loading = 'lazy'
+          if forloop.first
+            assign loading = 'eager'
+          endif
+        %}
+        <span data-slide style="--ratio: {{ image.aspect_ratio }};" {% if forloop.first %}data-current{% endif %}>
+          {{
+            image
+            | image_url: width: 2000
+            | image_tag:
+              alt: image.alt,
+              loading: loading,
+              widths: '400, 700, 1000, 1400, 2000',
+              sizes: '(min-width: 900px) 60vw, 100vw'
+          }}
+        </span>
+      {% endfor %}
+    </button>
+    {% if product.images.size > 1 %}
+      {% render 'product-thumbs', product: product %}
+    {% endif %}
+
+    <dialog class="viewer" scroll-lock aria-label="{{ product.title | escape }}">
+      <div class="viewer__stage" data-dismiss>
+        {% for image in product.images %}
+          <span data-slide data-dismiss {% if forloop.first %}data-current{% endif %}>
+            {{
+              image
+              | image_url: width: 3000
+              | image_tag: alt: image.alt, loading: 'lazy', widths: '800, 1200, 1800, 2400, 3000', sizes: '90vw'
+            }}
+          </span>
+        {% endfor %}
+      </div>
+      <div class="viewer__side">
+        <button type="button" class="viewer__close" data-close aria-label="{{ 'product.close' | t }}">×</button>
+        {% if product.images.size > 1 %}
+          {% render 'product-thumbs', product: product %}
+        {% endif %}
+      </div>
+    </dialog>
+  </product-gallery>
+
+  <div class="product__info">
+    <h1>{{ product.title }}</h1>
+
+    {% if availability != 'Not for sale' %}
+      <p {% if availability == 'For sale' and product.available %}data-product-price{% endif %}>
+        {%- if availability == 'For sale' and product.available -%}
+          {{ product.selected_or_first_available_variant.price | money }}
+        {%- else -%}
+          {{ product.price_min | money }}
+          {%- if product.price_varies %} – {{ product.price_max | money }}{% endif -%}
+        {%- endif -%}
+      </p>
+    {% endif %}
+
+    <div class="product__description">{{ product.description }}</div>
+
+    {% if availability == 'For sale' %}
+      {% if product.available %}
+        {% render 'product-buy', product: product %}
+      {% else %}
+        <p>{{ 'product.sold' | t }}</p>
+      {% endif %}
+    {% endif %}
+
+    {% render 'enquire-link', title: product.title %}
+
+    {% if availability == 'For sale' and product.available and settings.delivery_note != blank %}
+      <p class="note">{{ settings.delivery_note }}</p>
+    {% endif %}
+  </div>
+</article>
+
+{% stylesheet %}
+  .product {
+    display: grid;
+    gap: 2rem;
+    padding-block: 1rem 5rem;
+  }
+  .product__gallery {
+    min-width: 0;
+  }
+  .product__stage,
+  .product__thumbs button,
+  .viewer__close {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .product__stage {
+    display: grid;
+    width: min(100%, 75svh * var(--widest));
+    cursor: zoom-in;
+  }
+  .product__stage [data-slide] {
+    grid-area: 1 / 1;
+    place-self: center;
+    width: min(100%, 75svh * var(--ratio));
+  }
+  .product__stage img {
+    width: 100%;
+  }
+  .product__gallery [data-slide]:not([data-current]) {
+    visibility: hidden;
+  }
+  .product__thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .product__thumbs img {
+    width: auto;
+    height: 3rem;
+  }
+  .product__thumbs button:not([aria-current]) {
+    opacity: 0.5;
+  }
+  .product__info {
+    max-width: 26rem;
+  }
+  .product__info > * + *,
+  .product__description > * + * {
+    margin-top: 1rem;
+  }
+  .viewer {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: color-mix(in srgb, var(--color-background) 92%, transparent);
+  }
+  .viewer[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .viewer::backdrop {
+    background: none;
+  }
+  .viewer__stage {
+    display: grid;
+    height: 100svh;
+    padding: 1.5rem;
+  }
+  .viewer__stage [data-slide] {
+    display: grid;
+    grid-area: 1 / 1;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
+  .viewer__stage img {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100svh - 3rem);
+  }
+  .viewer__side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100svh;
+    min-width: 4rem;
+    padding: 1rem;
+  }
+  .viewer__close {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 2rem;
+    line-height: 1;
+  }
+  .viewer .product__thumbs {
+    flex-flow: column nowrap;
+    overflow-y: auto;
+    margin-block: auto;
+  }
+  .viewer .product__thumbs img {
+    width: 4rem;
+    height: auto;
+  }
+  @media (max-width: 600px) {
+    .viewer__stage {
+      padding-inline: 1rem 0;
+    }
+    .viewer__side {
+      padding-inline: 0.5rem;
+    }
+    .viewer .product__thumbs img {
+      width: 2.75rem;
+    }
+  }
+  @media (min-width: 900px) {
+    .product {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      gap: 4rem;
+    }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  class ProductGallery extends HTMLElement {
+    connectedCallback() {
+      this.viewer = this.querySelector('dialog');
+      this.count = this.viewer.querySelectorAll('[data-slide]').length;
+      this.index = 0;
+      this.querySelector('[data-open]').addEventListener('click', () => this.viewer.showModal());
+      this.viewer.addEventListener('click', (event) => {
+        if (event.target.matches('[data-dismiss], [data-close], dialog')) this.viewer.close();
+      });
+      this.viewer.addEventListener('keydown', (event) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        this.show(this.index + step);
+      });
+      this.querySelectorAll('[data-show]').forEach((thumb) =>
+        thumb.addEventListener('click', () => this.show(Number(thumb.dataset.show)))
+      );
+    }
+
+    show(index) {
+      this.index = (index + this.count) % this.count;
+      [this.querySelector('[data-open]'), this.viewer].forEach((stage) =>
+        stage.querySelectorAll('[data-slide]').forEach((slide, i) => slide.toggleAttribute('data-current', i === this.index))
+      );
+      this.querySelectorAll('[data-show]').forEach((thumb) => {
+        if (Number(thumb.dataset.show) === this.index) thumb.setAttribute('aria-current', 'true');
+        else thumb.removeAttribute('aria-current');
+      });
+    }
+  }
+
+  if (!customElements.get('product-gallery')) customElements.define('product-gallery', ProductGallery);
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "t:general.product",
+  "settings": [],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

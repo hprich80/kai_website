@@ -1,0 +1,56 @@
+{% doc %}
+  Fills the top row left to right at staggered heights, then places each photo
+  in the shortest column. Outputs CSS grid-area values,
+  one per photo. One row unit is 1% of a column's width. The space below a photo
+  grows with its height, so columns drift out of line.
+
+  @param {string[]} photos - Items as "aspect_ratio:width", width in % of column
+  @param {number} columns - Number of columns, up to 4
+
+  @example
+  {% render 'grid-places', photos: photos, columns: 4 %}
+{% enddoc %}
+{%- liquid
+  assign heights = '0,16,6,22' | split: ',' | slice: 0, columns
+
+  for photo in photos
+    assign parts = photo | split: ':'
+    assign ratio = parts[0] | times: 1.0
+    assign width = parts[1] | plus: 0
+    assign rows = width | divided_by: ratio | times: 1.24 | ceil
+
+    assign shortest = 9999999
+    assign column = 0
+    if forloop.index <= columns
+      assign column = forloop.index
+      assign shortest = heights[forloop.index0] | plus: 0
+    else
+      for height in heights
+        assign value = height | plus: 0
+        if value < shortest
+          assign shortest = value
+          assign column = forloop.index
+        endif
+      endfor
+    endif
+    assign bottom = shortest | plus: rows
+
+    assign updated = ''
+    for height in heights
+      if forloop.index == column
+        assign updated = updated | append: bottom | append: ','
+      else
+        assign updated = updated | append: height | append: ','
+      endif
+    endfor
+    assign heights = updated | split: ','
+
+    assign row = shortest | plus: 1
+    echo row
+    echo ' / '
+    echo column
+    echo ' / span '
+    echo rows
+    echo ','
+  endfor
+-%}

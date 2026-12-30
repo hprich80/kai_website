@@ -1,0 +1,166 @@
+{% liquid
+  assign source = collections.all
+  if template.name == 'collection'
+    assign source = collection
+  endif
+%}
+
+<div class="works full-width">
+  <h1 class="visually-hidden">
+    {% if section.settings.show == 'shop' %}{{ 'header.shop' | t }}{% else %}{{ 'header.works' | t }}{% endif %}
+  </h1>
+
+  {% paginate source.products by 250 %}
+    {% liquid
+      assign keys = ''
+      for product in source.products
+        assign availability = product.metafields.custom.availability.value | default: 'For sale'
+        if product.featured_image == blank
+          continue
+        endif
+        if section.settings.show == 'shop'
+          if availability == 'Not for sale'
+            continue
+          endif
+          if availability == 'For sale' and product.available == false
+            continue
+          endif
+        endif
+        assign date = product.metafields.custom.release_date.value | default: product.created_at | date: '%Y%m%d'
+        assign series = product.metafields.custom.series.value | default: product.handle | handleize
+        assign position = 9999 | minus: forloop.index0
+        assign keys = keys | append: date | append: '|' | append: series | append: '|' | append: position | append: '|' | append: forloop.index0 | append: ','
+      endfor
+      assign keys = keys | split: ',' | sort | reverse
+
+      assign widths = '80,88,74,84,92,77,86' | split: ','
+      assign photos = ''
+      for key in keys
+        assign index = key | split: '|' | last | plus: 0
+        assign product = source.products[index]
+        assign step = forloop.index0 | modulo: 7
+        assign width = widths[step]
+        case product.metafields.custom.grid_size.value
+          when 'Small'
+            assign width = '66'
+          when 'Medium'
+            assign width = '82'
+          when 'Large'
+            assign width = '96'
+        endcase
+        assign photos = photos | append: product.featured_image.aspect_ratio | append: ':' | append: width | append: ','
+      endfor
+      assign photos = photos | split: ','
+    %}
+
+    {% capture places_2 %}{% render 'grid-places', photos: photos, columns: 2 %}{% endcapture %}
+    {% capture places_3 %}{% render 'grid-places', photos: photos, columns: 3 %}{% endcapture %}
+    {% capture places_4 %}{% render 'grid-places', photos: photos, columns: 4 %}{% endcapture %}
+    {% liquid
+      assign places_2 = places_2 | strip | split: ','
+      assign places_3 = places_3 | strip | split: ','
+      assign places_4 = places_4 | strip | split: ','
+    %}
+
+    {% if keys.size == 0 %}
+      <p>{{ 'works.empty' | t }}</p>
+    {% endif %}
+
+    <div class="works__frame">
+    <ul class="works__grid" role="list">
+      {% for key in keys %}
+        {% liquid
+          assign index = key | split: '|' | last | plus: 0
+          assign product = source.products[index]
+          assign loading = 'lazy'
+          if forloop.index <= 5
+            assign loading = 'eager'
+          endif
+        %}
+        <li
+          class="works__item"
+          style="--a2: {{ places_2[forloop.index0] }}; --a3: {{ places_3[forloop.index0] }}; --a4: {{ places_4[forloop.index0] }}; --width: {{ photos[forloop.index0] | split: ':' | last }}%;"
+        >
+          <a href="{{ product.url }}">
+            {{
+              product.featured_image
+              | image_url: width: 1400
+              | image_tag:
+                alt: product.title,
+                loading: loading,
+                widths: '200, 300, 450, 600, 800, 1100, 1400',
+                sizes: '(min-width: 1100px) 23vw, (min-width: 700px) 30vw, 45vw'
+            }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+    </div>
+  {% endpaginate %}
+</div>
+
+{% stylesheet %}
+  .works {
+    padding: 1.5rem clamp(0.25rem, 3.5vw, 5rem) 6rem;
+  }
+  .works__frame {
+    container-type: inline-size;
+  }
+  .works__grid {
+    --columns: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-auto-rows: calc(100cqi / var(--columns) / 100);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .works__item {
+    grid-area: var(--a2);
+  }
+  .works__item a {
+    display: block;
+    width: var(--width);
+    margin-inline: auto;
+  }
+  .works__item img {
+    width: 100%;
+  }
+  @media (min-width: 700px) {
+    .works__grid {
+      --columns: 3;
+    }
+    .works__item {
+      grid-area: var(--a3);
+    }
+  }
+  @media (min-width: 1100px) {
+    .works__grid {
+      --columns: 4;
+    }
+    .works__item {
+      grid-area: var(--a4);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.works_grid",
+  "settings": [
+    {
+      "type": "select",
+      "id": "show",
+      "label": "t:labels.show",
+      "options": [
+        { "value": "all", "label": "t:options.show.all" },
+        { "value": "shop", "label": "t:options.show.shop" }
+      ],
+      "default": "all"
+    }
+  ],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

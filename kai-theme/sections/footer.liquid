@@ -1,0 +1,30 @@
+{% if shop.policies.size > 0 %}
+  <footer class="footer full-width">
+    {% for policy in shop.policies %}
+      <a href="{{ policy.url }}">{{ policy.title }}</a>
+    {% endfor %}
+  </footer>
+{% endif %}
+
+{% stylesheet %}
+  .shopify-section-group-footer-group {
+    margin-top: auto;
+  }
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding: 2rem var(--page-margin);
+    font-size: 0.75rem;
+  }
+  .footer a {
+    color: inherit;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.footer",
+  "settings": []
+}
+{% endschema %}

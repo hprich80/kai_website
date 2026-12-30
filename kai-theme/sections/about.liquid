@@ -1,0 +1,39 @@
+<div class="about">
+  <h1 class="visually-hidden">{{ page.title }}</h1>
+  {{ page.content }}
+  <address>
+    <a href="mailto:{{ settings.contact_email }}">{{ settings.contact_email }}</a>
+    {% if settings.instagram_url != blank %}
+      <a href="{{ settings.instagram_url }}">{{ 'header.instagram' | t }}</a>
+    {% endif %}
+  </address>
+</div>
+
+{% stylesheet %}
+  .about {
+    max-width: 36rem;
+    padding-block: 1rem 5rem;
+  }
+  .about > * + * {
+    margin-top: 1rem;
+  }
+  .about address {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+    font-style: normal;
+  }
+  .about a {
+    color: inherit;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.about",
+  "settings": [],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

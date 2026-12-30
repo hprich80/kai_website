@@ -1,0 +1,212 @@
+<div class="basket">
+  <h1 class="visually-hidden">{{ 'cart.title' | t }}</h1>
+
+  {% if cart.item_count == 0 %}
+    <p>{{ 'cart.empty' | t }}</p>
+  {% else %}
+    <basket-form
+      data-add-url="{{ routes.cart_add_url }}.js"
+      data-change-url="{{ routes.cart_change_url }}.js"
+      data-cart-url="{{ routes.cart_url }}.js"
+      data-error-text="{{ 'product.error' | t | escape }}"
+    >
+      <form action="{{ routes.cart_url }}" method="post">
+        <ul role="list">
+          {% for item in cart.items %}
+            {% liquid
+              assign stock = ''
+              if item.variant.inventory_management == 'shopify' and item.variant.inventory_policy == 'deny'
+                assign stock = item.variant.inventory_quantity
+              endif
+              assign has_stepper = true
+              if stock != '' and stock <= 1 and item.quantity == 1
+                assign has_stepper = false
+              endif
+            %}
+            <li data-line="{{ item.variant_id }}" data-quantity="{{ item.quantity }}" data-stock="{{ stock }}">
+              <a class="basket__image" href="{{ item.url }}">
+                {{ item.image | image_url: width: 240 | image_tag: alt: item.product.title, loading: 'lazy' }}
+              </a>
+              <div class="basket__details">
+                <p><a href="{{ item.url }}">{{ item.product.title }}</a></p>
+                {% unless item.product.has_only_default_variant %}
+                  <p>{{ item.variant.title }}</p>
+                {% endunless %}
+                <p>{{ item.final_price | money }}</p>
+                <div class="basket__controls" data-controls>
+                  {% if has_stepper %}
+                    <div class="stepper">
+                      <button class="button" type="button" data-step="-1" aria-label="{{ 'product.one_fewer' | t }}">
+                        −
+                      </button>
+                      <span class="button" data-count>{{ item.quantity }}</span>
+                      <button class="button" type="button" data-step="1" aria-label="{{ 'product.one_more' | t }}">
+                        +
+                      </button>
+                    </div>
+                  {% endif %}
+                  <a href="{{ item.url_to_remove }}" data-remove>{{ 'cart.remove' | t }}</a>
+                </div>
+                <div class="basket__controls" data-removed hidden>
+                  <span>{{ 'cart.removed' | t }}</span>
+                  <button class="button" type="button" data-undo>{{ 'cart.undo' | t }}</button>
+                </div>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+        <p>
+          {{ 'cart.total' | t }}
+          <span data-total>{{ cart.total_price | money }}</span>
+        </p>
+        <p class="note" role="status" data-status></p>
+        {% if settings.delivery_note != blank %}
+          <p class="note">{{ settings.delivery_note }}</p>
+        {% endif %}
+        <button class="button" type="submit" name="checkout" data-checkout>{{ 'cart.checkout' | t }}</button>
+      </form>
+    </basket-form>
+  {% endif %}
+</div>
+
+{% stylesheet %}
+  .basket {
+    max-width: 36rem;
+    padding-block: 1rem 5rem;
+  }
+  .basket form > * + * {
+    margin-top: 1rem;
+  }
+  .basket ul {
+    display: grid;
+    gap: 2rem;
+    padding: 0;
+    list-style: none;
+  }
+  .basket li {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 1.25rem;
+  }
+  .basket a {
+    color: inherit;
+  }
+  .basket__controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+  }
+  .basket .stepper [data-count] {
+    min-width: 3.5rem;
+  }
+  .basket [data-is-removed] :is(.basket__image, .basket__details > p) {
+    opacity: 0.4;
+  }
+  .basket [data-checkout]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  class BasketForm extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener('click', (event) => {
+        const control = event.target.closest('[data-step], [data-remove], [data-undo]');
+        if (!control) return;
+        event.preventDefault();
+        const line = control.closest('[data-line]');
+        const quantity = Number(line.dataset.quantity);
+        if (control.matches('[data-undo]')) this.setQuantity(line, Number(line.dataset.previous));
+        else if (control.matches('[data-remove]')) this.setQuantity(line, 0);
+        else this.setQuantity(line, quantity + Number(control.dataset.step));
+      });
+      this.onPageShow = (event) => event.persisted && window.location.reload();
+      window.addEventListener('pageshow', this.onPageShow);
+      this.querySelectorAll('[data-line]').forEach((line) => this.renderLine(line));
+    }
+
+    disconnectedCallback() {
+      window.removeEventListener('pageshow', this.onPageShow);
+    }
+
+    async request(url, body) {
+      const response = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.description || data.message);
+      return data;
+    }
+
+    async setQuantity(line, quantity) {
+      if (this.busy) return;
+      this.busy = true;
+      const status = this.querySelector('[data-status]');
+      const checkout = this.querySelector('[data-checkout]');
+      status.textContent = '';
+      checkout.disabled = true;
+      const id = line.dataset.line;
+      const before = Number(line.dataset.quantity);
+      if (quantity === 0) line.dataset.previous = before;
+      try {
+        if (before === 0) await this.request(this.dataset.addUrl, { id: Number(id), quantity });
+        else await this.request(this.dataset.changeUrl, { id, quantity });
+      } catch (error) {
+        status.textContent = error.message || this.dataset.errorText;
+      }
+      try {
+        this.render(await this.request(this.dataset.cartUrl));
+      } catch {
+        status.textContent = this.dataset.errorText;
+        checkout.disabled = false;
+      }
+      if (document.activeElement === document.body || !document.activeElement.offsetParent) {
+        [...line.querySelectorAll('button, [data-remove]')].find((b) => b.offsetParent && !b.disabled)?.focus();
+      }
+      this.busy = false;
+    }
+
+    render(cart) {
+      this.querySelectorAll('[data-line]').forEach((line) => {
+        line.dataset.quantity = cart.items
+          .filter((item) => String(item.variant_id) === line.dataset.line)
+          .reduce((total, item) => total + item.quantity, 0);
+        this.renderLine(line);
+      });
+      this.querySelector('[data-total]').textContent = new Intl.NumberFormat(document.documentElement.lang, {
+        style: 'currency',
+        currency: cart.currency,
+      }).format(cart.total_price / 100);
+      this.querySelector('[data-checkout]').disabled = cart.item_count === 0;
+      document.querySelectorAll('[data-basket-count]').forEach((element) => {
+        element.textContent = cart.item_count ? `(${cart.item_count})` : '';
+      });
+    }
+
+    renderLine(line) {
+      const quantity = Number(line.dataset.quantity);
+      const limit = line.dataset.stock === '' ? Infinity : Number(line.dataset.stock);
+      line.toggleAttribute('data-is-removed', quantity === 0);
+      line.querySelector('[data-controls]').hidden = quantity === 0;
+      line.querySelector('[data-removed]').hidden = quantity > 0;
+      const count = line.querySelector('[data-count]');
+      if (!count) return;
+      count.textContent = quantity;
+      line.querySelector('[data-step="1"]').disabled = quantity >= limit;
+    }
+  }
+
+  if (!customElements.get('basket-form')) customElements.define('basket-form', BasketForm);
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "t:general.cart",
+  "settings": []
+}
+{% endschema %}

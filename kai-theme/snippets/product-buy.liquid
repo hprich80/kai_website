@@ -1,0 +1,214 @@
+{% doc %}
+  Size tiles and basket controls for a work that is for sale.
+
+  @param {product} product - The work
+
+  @example
+  {% render 'product-buy', product: product %}
+{% enddoc %}
+
+{% liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign return_url = product.url | append: ''
+%}
+
+<product-buy
+  data-add-url="{{ routes.cart_add_url }}.js"
+  data-change-url="{{ routes.cart_change_url }}.js"
+  data-cart-url="{{ routes.cart_url }}.js"
+  data-count-text="{{ 'product.in_basket' | t: number: '[number]' | escape }}"
+  data-error-text="{{ 'product.error' | t | escape }}"
+>
+  {% form 'product', product, return_to: return_url %}
+    <fieldset class="tiles" {% if product.has_only_default_variant %}hidden{% endif %}>
+      <legend>{{ product.options | join: ' / ' }}</legend>
+      {% for variant in product.variants %}
+        {% liquid
+          assign in_basket = 0
+          for item in cart.items
+            if item.variant_id == variant.id
+              assign in_basket = in_basket | plus: item.quantity
+            endif
+          endfor
+          assign stock = ''
+          if variant.inventory_management == 'shopify' and variant.inventory_policy == 'deny'
+            assign stock = variant.inventory_quantity
+          endif
+        %}
+        <label class="tile">
+          <input
+            type="radio"
+            name="id"
+            value="{{ variant.id }}"
+            data-price="{{ variant.price | money | strip_html | escape }}"
+            data-in-basket="{{ in_basket }}"
+            data-stock="{{ stock }}"
+            {% if variant.id == current_variant.id %}checked{% endif %}
+            {% unless variant.available %}disabled{% endunless %}
+          >
+          <span class="button">
+            {{- variant.title }} <span data-tile-count>{% if in_basket > 0 %}({{ in_basket }}){% endif %}</span>
+          </span>
+        </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="buy">
+      <button class="button" type="submit" data-add>{{ 'product.add' | t }}</button>
+      <button class="button" type="button" data-step="-1" data-remove hidden>{{ 'product.remove' | t }}</button>
+      <div class="stepper" data-stepper hidden>
+        <button class="button" type="button" data-step="-1" aria-label="{{ 'product.one_fewer' | t }}">−</button>
+        <span class="button" data-count></span>
+        <button class="button" type="button" data-step="1" data-more aria-label="{{ 'product.one_more' | t }}">+</button>
+      </div>
+    </div>
+    <p class="note" role="status" data-status></p>
+  {% endform %}
+</product-buy>
+
+{% stylesheet %}
+  product-buy {
+    display: block;
+  }
+  product-buy form {
+    display: grid;
+    gap: 1rem;
+  }
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .tiles legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+  }
+  .tile {
+    position: relative;
+  }
+  .tile input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .tile input:checked + .button {
+    background: var(--color-foreground);
+    color: var(--color-background);
+  }
+  .tile input:focus-visible + .button {
+    outline: 2px solid currentcolor;
+    outline-offset: 2px;
+  }
+  .tile input:disabled {
+    cursor: not-allowed;
+  }
+  .tile input:disabled + .button {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  class ProductBuy extends HTMLElement {
+    connectedCallback() {
+      this.form = this.querySelector('form');
+      this.form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        this.setQuantity(1);
+      });
+      this.form.addEventListener('change', () => this.render());
+      this.querySelectorAll('[data-step]').forEach((button) =>
+        button.addEventListener('click', () =>
+          this.setQuantity(Number(this.selected.dataset.inBasket) + Number(button.dataset.step))
+        )
+      );
+      this.onPageShow = (event) => event.persisted && this.sync();
+      window.addEventListener('pageshow', this.onPageShow);
+      this.render();
+    }
+
+    disconnectedCallback() {
+      window.removeEventListener('pageshow', this.onPageShow);
+    }
+
+    get selected() {
+      return this.querySelector('input[name="id"]:checked');
+    }
+
+    async request(url, body) {
+      const response = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.description || data.message);
+      return data;
+    }
+
+    async setQuantity(quantity) {
+      if (this.busy) return;
+      this.busy = true;
+      const status = this.querySelector('[data-status]');
+      status.textContent = '';
+      const { value: id, dataset } = this.selected;
+      try {
+        if (Number(dataset.inBasket) === 0) await this.request(this.dataset.addUrl, { id: Number(id), quantity });
+        else await this.request(this.dataset.changeUrl, { id, quantity });
+      } catch (error) {
+        status.textContent = error.message || this.dataset.errorText;
+      }
+      await this.sync().catch(() => (status.textContent = this.dataset.errorText));
+      this.busy = false;
+    }
+
+    async sync() {
+      const cart = await this.request(this.dataset.cartUrl);
+      this.querySelectorAll('input[name="id"]').forEach((input) => {
+        input.dataset.inBasket = cart.items
+          .filter((item) => String(item.variant_id) === input.value)
+          .reduce((total, item) => total + item.quantity, 0);
+        input.closest('.tile').querySelector('[data-tile-count]').textContent =
+          Number(input.dataset.inBasket) ? `(${input.dataset.inBasket})` : '';
+      });
+      document.querySelectorAll('[data-basket-count]').forEach((element) => {
+        element.textContent = cart.item_count ? `(${cart.item_count})` : '';
+      });
+      this.render();
+    }
+
+    render() {
+      const { inBasket, stock, price } = this.selected.dataset;
+      const quantity = Number(inBasket);
+      const limit = stock === '' ? Infinity : Number(stock);
+      const hadFocus = this.querySelector('.buy').contains(document.activeElement);
+
+      const add = this.querySelector('[data-add]');
+      const remove = this.querySelector('[data-remove]');
+      const stepper = this.querySelector('[data-stepper]');
+      const more = this.querySelector('[data-more]');
+      add.hidden = quantity > 0;
+      remove.hidden = quantity === 0 || limit > 1;
+      stepper.hidden = quantity === 0 || limit <= 1;
+      more.disabled = quantity >= limit;
+      this.querySelector('[data-count]').textContent = this.dataset.countText.replace('[number]', quantity);
+
+      const priceElement = document.querySelector('[data-product-price]');
+      if (priceElement) priceElement.textContent = price;
+
+      const active = document.activeElement;
+      if (hadFocus && (active.disabled || !active.offsetParent)) {
+        [add, remove, ...stepper.querySelectorAll('button')].find((b) => b.offsetParent && !b.disabled)?.focus();
+      }
+    }
+  }
+
+  if (!customElements.get('product-buy')) customElements.define('product-buy', ProductBuy);
+{% endjavascript %}

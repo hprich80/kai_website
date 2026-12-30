@@ -1,0 +1,10 @@
+{% doc %}
+  Renders an email link with the work's title as the subject.
+
+  @param {string} title - The work's title
+
+  @example
+  {% render 'enquire-link', title: product.title %}
+{% enddoc %}
+{%- assign subject = 'product.enquiry_subject' | t: title: title | url_encode | replace: '+', '%20' -%}
+<a class="button" href="mailto:{{ settings.contact_email }}?subject={{ subject }}">{{ 'product.enquire' | t }}</a>

@@ -1,0 +1,23 @@
+{% doc %}
+  Small picture tiles that switch the current picture in a product-gallery.
+
+  @param {product} product - The work
+
+  @example
+  {% render 'product-thumbs', product: product %}
+{% enddoc %}
+
+<ul class="product__thumbs" role="list">
+  {% for image in product.images %}
+    <li>
+      <button
+        type="button"
+        data-show="{{ forloop.index0 }}"
+        aria-label="{{ 'product.show_image' | t: number: forloop.index }}"
+        {% if forloop.first %}aria-current="true"{% endif %}
+      >
+        {{ image | image_url: width: 160 | image_tag: alt: '', loading: 'lazy' }}
+      </button>
+    </li>
+  {% endfor %}
+</ul>
